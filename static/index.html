@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ProtoForge AI — Prompt to Interactive Prototype</title>
+  <style>
+    * { box-sizing: border-box; font-family: Inter, system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: #070b14; color: #e2e8f0; min-height: 100vh; }
+    header { display: flex; justify-content: space-between; align-items: center; padding: 16px 28px; border-bottom: 1px solid #1e293b; background: #0b1120; }
+    .brand { font-size: 20px; font-weight: 800; letter-spacing: -0.02em; color: #38bdf8; }
+    .sub { font-size: 12px; color: #94a3b8; }
+    .layout { display: grid; grid-template-columns: 420px 1fr; gap: 18px; padding: 20px 28px; height: calc(100vh - 68px); }
+    .panel { background: #0f172a; border: 1px solid #1e293b; border-radius: 16px; padding: 18px; display: flex; flex-direction: column; gap: 12px; overflow: auto; }
+    label { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: #94a3b8; }
+    textarea, input { width: 100%; background: #020617; color: #f8fafc; border: 1px solid #334155; border-radius: 10px; padding: 11px 12px; font-size: 14px; }
+    textarea { min-height: 92px; resize: vertical; }
+    .btn { background: linear-gradient(135deg, #38bdf8, #818cf8); color: #020617; font-weight: 800; border: none; border-radius: 10px; padding: 12px 16px; cursor: pointer; font-size: 14px; }
+    .btn-sec { background: #1e293b; color: #e2e8f0; border: 1px solid #334155; border-radius: 10px; padding: 8px 12px; cursor: pointer; font-size: 12px; font-weight: 600; }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip { background: #1e293b; color: #cbd5e1; border: 1px solid #334155; border-radius: 999px; padding: 5px 10px; font-size: 12px; cursor: pointer; }
+    .chip:hover { border-color: #38bdf8; color: #38bdf8; }
+    .preview-wrap { flex: 1; background: #020617; border: 1px solid #1e293b; border-radius: 12px; overflow: hidden; display: flex; justify-content: center; }
+    iframe { width: 100%; height: 100%; border: none; transition: width 0.2s; }
+    .toolbar { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .prd-box { background: #020617; border: 1px solid #1e293b; border-radius: 10px; padding: 12px; font-size: 13px; line-height: 1.5; }
+    ul { margin: 6px 0 0 18px; padding: 0; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <div class="brand">ProtoForge AI</div>
+      <div class="sub">Prompt to Prototype Hackathon (Product Space) · Team Itachi_rs · Rhinkar Shah</div>
+    </div>
+    <div style="display:flex;gap:8px">
+      <button class="btn-sec" onclick="setViewport('100%')">Desktop</button>
+      <button class="btn-sec" onclick="setViewport('410px')">Mobile</button>
+      <button class="btn-sec" onclick="exportHtml()">Export HTML</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <div class="panel">
+      <label>1. Product Prompt</label>
+      <textarea id="prompt">Build an offline-first rural clinic triage assistant that prioritizes patients by heart rate, SpO2, and blood pressure and generates instant doctor handoff notes.</textarea>
+      <div class="chips">
+        <span class="chip" onclick="useSample('Build an AI SaaS burn-rate and invoice anomaly monitor for startup CFOs')">FinTech CFO Monitor</span>
+        <span class="chip" onclick="useSample('Build an offline-first rural clinic triage assistant for vital signs')">Rural Health Triage</span>
+        <span class="chip" onclick="useSample('Build a sprint planner that converts raw user feedback into prioritized tickets')">PM Sprint Planner</span>
+      </div>
+      <label>2. Live Refinement (Optional)</label>
+      <input id="refine" placeholder="e.g. Add pricing tier comparison or high-contrast mode" />
+      <button class="btn" onclick="runGenerate()">Generate PRD + Live Prototype</button>
+      <div id="status" class="sub">Ready.</div>
+
+      <label>3. Generated PRD & API Contract</label>
+      <div class="prd-box" id="prd">Click "Generate" to synthesize PRD, API endpoints, and clickable UI.</div>
+    </div>
+
+    <div class="panel" style="padding:12px">
+      <div class="toolbar">
+        <label style="margin:0">Live Interactive Prototype Preview</label>
+        <span id="engineBadge" class="sub"></span>
+      </div>
+      <div class="preview-wrap">
+        <iframe id="frame" sandbox="allow-scripts"></iframe>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let latestHtml = "";
+    function useSample(text) {
+      document.getElementById('prompt').value = text;
+      runGenerate();
+    }
+    function setViewport(w) {
+      document.getElementById('frame').style.width = w;
+    }
+    function exportHtml() {
+      if (!latestHtml) return;
+      const blob = new Blob([latestHtml], { type: 'text/html' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'protoforge_prototype.html';
+      a.click();
+    }
+    async function runGenerate() {
+      const prompt = document.getElementById('prompt').value;
+      const refinement = document.getElementById('refine').value;
+      document.getElementById('status').textContent = 'Synthesizing PRD & interactive prototype...';
+      const resp = await fetch('/api/generate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ prompt, refinement, theme: 'dark' })
+      });
+      const data = await resp.json();
+      latestHtml = data.prototype_html || '';
+      document.getElementById('frame').srcdoc = latestHtml;
+      document.getElementById('engineBadge').textContent = 'Engine: ' + (data.engine || 'ready');
+      document.getElementById('status').textContent = 'Generated: ' + data.title;
+      const prd = data.prd || {};
+      document.getElementById('prd').innerHTML =
+        '<strong>' + data.title + '</strong> — ' + data.tagline +
+        '<br/><br/><strong>Problem:</strong> ' + (prd.problem || '') +
+        '<br/><strong>MVP Features:</strong><ul>' + (prd.mvp_features || []).map(f => '<li>' + f + '</li>').join('') + '</ul>' +
+        '<br/><strong>API Contract:</strong><ul>' + (data.api_endpoints || []).map(e => '<li><code>' + e + '</code></li>').join('') + '</ul>';
+    }
+    window.onload = runGenerate;
+  </script>
+</body>
+</html>
